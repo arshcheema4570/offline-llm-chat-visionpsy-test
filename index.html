@@ -110,9 +110,11 @@
     supports this model's Qwen3.5-vision architecture is exactly what this page tests — if loading fails,
     the error below is the answer. Phone (Safari) and Flex laptop (Chrome, CPU/WASM) are both supported paths;
     the laptop will be slower than the phone.<br>
-    <strong>Fixed Dec 5:</strong> the model is a Qwen3.5 thinker — this page now asks for non-thinking mode
-    (<code>enable_thinking: false</code>). Without it the whole answer lands in <code>reasoning_content</code>
-    and the answer area stays blank, which is what the first test run saw.</p>
+    <strong>Testing Dec 5 — thinking ON:</strong> this build leaves thinking on (the default) to test whether the
+    <code>enable_thinking: false</code> fix is what made text answers dumb. The model is a Qwen3.5 thinker; with
+    thinking on, answers may arrive in <code>reasoning_content</code> — the safety net below shows that text
+    instead of a blank, and the timing line says where the answer came from. The non-thinking version is in
+    git history (commit eaf8930).</p>
     <div class="btnrow">
       <button class="btn gold" id="loadBtn">Load VisionPsy2-490M (~360 MB)</button>
       <button class="btn ghost" id="clearBtn">Clear model cache</button>
@@ -135,8 +137,11 @@
   <textarea id="question" rows="2">Describe this photo in 2–3 sentences.</textarea>
   <div class="btnrow">
     <button class="btn" id="askBtn" disabled>Ask VisionPsy2-490M</button>
+    <button class="btn ghost" id="newTextBtn" type="button">New text chat</button>
     <button class="btn ghost" id="revealBtn" type="button">Show expected answer</button>
   </div>
+  <p class="muted">No photo selected? The question is sent as text-only, and follow-ups keep the chat history —
+  use <strong>New text chat</strong> to start fresh. Picking a photo switches back to photo questions.</p>
   <div class="card">
     <div class="answer" id="answer"></div>
     <div class="meta" id="timing"></div>
@@ -213,6 +218,7 @@ const runsBody = $('runsBody'), tallyEl = $('tally');
 let wllama = null, loading = false, loaded = false;
 let currentPhoto = null;           // {id, label, file?, blob?, dataUrl?}
 let currentImageData = null;       // ArrayBuffer of the selected image
+let textHistory = [];              // text-only chat history (New text chat clears it)
 let currentRun = null;             // run record being graded
 let lastLoaded = 0, lastTotal = 0;
 
@@ -415,12 +421,23 @@ clearBtn.onclick = async () => {
   }
 };
 
+// ---------- new text chat ----------
+$('newTextBtn').onclick = () => {
+  textHistory = [];
+  answerEl.textContent = ''; timingEl.textContent = '';
+  expectedEl.style.display = 'none'; gradeRow.style.display = 'none';
+  questionEl.value = '';
+  questionEl.focus();
+};
+
 // ---------- ask ----------
 askBtn.onclick = async () => {
   if (!wllama || !loaded) { showError('Load the model first.'); return; }
-  if (!currentImageData) { showError('Pick a photo first.'); return; }
   const q = questionEl.value.trim();
   if (!q) { showError('Type a question first.'); return; }
+  // No photo selected → text-only question; follow-ups keep the chat
+  // history in textHistory (New text chat clears it).
+  const isTextOnly = !currentImageData;
   askBtn.disabled = true;
   errorBox.style.display = 'none';
   expectedEl.style.display = 'none';
@@ -430,21 +447,23 @@ askBtn.onclick = async () => {
   const t0 = performance.now();
   let firstTokenAt = null, tokPerSec = null, full = '', thinking = '';
   try {
+    const messages = isTextOnly
+      ? [...textHistory, { role: 'user', content: q }]
+      : [{
+          role: 'user',
+          content: [
+            { type: 'image', data: currentImageData },
+            { type: 'text', text: q },
+          ],
+        }];
     const stream = await wllama.createChatCompletion({
-      messages: [{
-        role: 'user',
-        content: [
-          { type: 'image', data: currentImageData },
-          { type: 'text', text: q },
-        ],
-      }],
+      messages,
       max_tokens: 512,
       temperature: 0.2,
       stream: true,
-      // VisionPsy2 is a Qwen3.5 thinking model: without this, the whole
-      // answer lands in reasoning_content and content comes back empty
-      // (see the model card). Non-thinking mode answers directly.
-      chat_template_kwargs: { enable_thinking: false },
+      // Thinking ON (default) for this build: testing whether the
+      // enable_thinking:false fix is what made text answers dumb.
+      // The reasoning_content safety net below is kept as-is.
     });
     for await (const chunk of stream) {
       const ch0 = chunk.choices && chunk.choices[0];
@@ -462,20 +481,28 @@ askBtn.onclick = async () => {
         tokPerSec = chunk.timings.predicted_per_second;
       }
     }
+    const hadContent = full.length > 0;
     if (!full && thinking) full = thinking;
+    // Safety-net display: the fallback text above never reached the
+    // answer box before — without this, a reasoning-only answer stayed blank.
+    if (answerEl.textContent === '' && full) answerEl.textContent = full;
     const totalSec = (performance.now() - t0) / 1000;
     const firstSec = firstTokenAt ? (firstTokenAt - t0) / 1000 : null;
     timingEl.textContent = `Answer in ${totalSec.toFixed(1)} s` +
       (firstSec !== null ? ` · first token ${firstSec.toFixed(1)} s` : '') +
       (tokPerSec ? ` · ${tokPerSec.toFixed(1)} tok/s` : '') +
       (!full ? ' · no answer text received' : '') +
-      (thinking && answerEl.textContent === thinking ? ' · shown from reasoning_content (thinking mode still on)' : '');
+      (thinking ? ` · thinking ${thinking.length} chars` : '') +
+      (full ? (hadContent ? ' · answer from content' : ' · answer from reasoning_content') : '');
+    if (isTextOnly) textHistory.push({ role: 'user', content: q }, { role: 'assistant', content: full });
     currentRun = {
       id: Date.now(),
-      photo: currentPhoto ? currentPhoto.label : '?',
+      photo: isTextOnly ? 'text' : (currentPhoto ? currentPhoto.label : '?'),
       question: q, answer: full,
       seconds: +totalSec.toFixed(1),
       tokPerSec: tokPerSec ? +tokPerSec.toFixed(1) : null,
+      thinkingChars: thinking.length,
+      fromReasoning: !hadContent && thinking.length > 0,
       grade: null,
     };
     saveRun(currentRun);
