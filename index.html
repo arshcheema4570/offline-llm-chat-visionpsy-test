@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>VisionPsy2-490M Test — vs current setup</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root {
+    --ink:#173d2b; --ink-2:#28533c; --paper:#fffdf8; --bg:#ffffff;
+    --gold:#e5a83b; --gold-soft:#faf3dd; --line:#e8e2d3; --line-soft:#f0ece1;
+    --muted:#7a847b; --text:#1d2b23; --red:#a84e38; --green:#2e7d4f;
+    --radius:18px; --shadow:0 8px 30px rgba(23,61,43,.08);
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  header { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:10px;
+    padding:10px 16px; border-bottom:1px solid var(--line-soft);
+    background:rgba(255,255,255,.92); backdrop-filter:blur(8px); }
+  .logo { height:34px; width:34px; border-radius:11px; background:var(--gold);
+    display:flex; align-items:center; justify-content:center; font-size:19px; flex:0 0 auto; }
+  .brand-text strong { display:block; font-family:Georgia,serif; font-size:17px; color:var(--ink); }
+  .brand-text span { display:block; color:var(--muted); font-size:12px; }
+  .pill { margin-left:auto; font-size:12px; font-weight:600; color:var(--ink-2);
+    padding:6px 11px; border:1px solid var(--line); border-radius:999px; background:var(--paper);
+    max-width:52vw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pill .dot { display:inline-block; width:7px; height:7px; border-radius:50%;
+    background:var(--gold); margin-right:6px; animation:pulse 1.4s infinite; }
+  .pill.ready .dot { background:var(--green); animation:none; }
+  .pill.error .dot { background:var(--red); animation:none; }
+  @keyframes pulse { 50% { opacity:.35; } }
+  main { max-width:760px; margin:0 auto; padding:16px 16px 90px; }
+  h1 { font-family:Georgia,serif; color:var(--ink); font-size:22px; margin:6px 0 4px; }
+  h2 { font-family:Georgia,serif; color:var(--ink); font-size:17px; margin:26px 0 8px; }
+  p, li { font-size:15px; line-height:1.55; }
+  .muted { color:var(--muted); font-size:13px; }
+  .card { background:var(--paper); border:1px solid var(--line); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:14px 16px; margin:12px 0; }
+  .card code { font-size:12.5px; word-break:break-all; }
+  .btn { display:inline-block; border:0; border-radius:999px; padding:11px 20px; font-size:15px;
+    font-weight:600; cursor:pointer; background:var(--ink); color:#fff; }
+  .btn:disabled { opacity:.45; cursor:default; }
+  .btn.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  .btn.gold { background:var(--gold); color:#231a05; }
+  .btnrow { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0; }
+  .progress { height:10px; border-radius:99px; background:var(--line-soft); overflow:hidden; margin:10px 0 4px; display:none; }
+  .progress > div { height:100%; width:0%; background:var(--gold); transition:width .2s; }
+  .err { display:none; background:#fdf1ec; border:1px solid #ecc9bd; color:#7a2e1d;
+    border-radius:12px; padding:12px 14px; font-size:14px; margin:12px 0; white-space:pre-wrap;
+    word-break:break-word; }
+  .thumbs { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:10px 0; }
+  .thumb { border:2px solid var(--line); border-radius:12px; overflow:hidden; padding:0; background:#fff;
+    cursor:pointer; text-align:left; }
+  .thumb.sel { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold-soft); }
+  .thumb img { width:100%; height:74px; object-fit:cover; display:block; }
+  .thumb span { display:block; font-size:11px; font-weight:600; color:var(--ink-2); padding:5px 6px; }
+  .preview { width:100%; max-height:340px; object-fit:contain; border-radius:12px;
+    border:1px solid var(--line); background:#fff; display:none; margin:8px 0; }
+  textarea, input[type=text] { width:100%; font:inherit; font-size:15px; padding:10px 12px;
+    border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--text); }
+  .answer { white-space:pre-wrap; font-size:15px; line-height:1.6; min-height:24px; }
+  .answer:empty::before { content:'—'; color:var(--muted); }
+  .meta { font-size:13px; color:var(--muted); margin-top:8px; }
+  .expected { display:none; background:var(--gold-soft); border:1px solid #f0dfae;
+    border-radius:12px; padding:10px 12px; font-size:14px; margin-top:10px; white-space:pre-wrap; }
+  .grade { display:flex; gap:8px; margin-top:10px; }
+  .grade button { flex:1; padding:9px 0; border-radius:10px; border:1px solid var(--line);
+    background:#fff; font-size:15px; cursor:pointer; }
+  .grade button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--line-soft); vertical-align:top; }
+  th { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .tally { font-size:15px; font-weight:600; color:var(--ink); }
+  .filelabel { display:inline-block; padding:11px 18px; border-radius:999px; border:1px solid var(--line);
+    background:#fff; font-weight:600; font-size:15px; cursor:pointer; color:var(--ink); }
+  input[type=file] { display:none; }
+  ol.steps li { margin-bottom:6px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">👁️</div>
+  <div class="brand-text">
+    <strong>VisionPsy2-490M Test</strong>
+    <span>vs current setup · MNN-Pocket 0.3B + Mirage</span>
+  </div>
+  <div class="pill" id="statusPill"><span class="dot"></span><span id="statusText">Not loaded</span></div>
+</header>
+
+<main>
+  <h1>Which vision setup works better?</h1>
+  <p class="muted">A test page only — the live app is untouched. Load VisionPsy2-490M here,
+  ask it about the same photos, grade the answers, then run the same photos in the
+  <a href="https://arshcheema4570.github.io/offline-llm-chat/">live app</a> (Mirage + MNN-Pocket 0.3B)
+  and keep whichever wins.</p>
+
+  <div class="card">
+    <strong>Model under test</strong>
+    <p style="margin:8px 0 4px"><code>qvac/VisionPsy2-490M-GGUF</code></p>
+    <p class="muted" style="margin:4px 0">
+      Model file: <code>VisionPsy2-490M-q4_k_m-imat.gguf</code> — 244,321,280 bytes (~233 MB)<br>
+      Vision encoder: <code>mmproj-VisionPsy2-490M-q8.gguf</code> — 113,564,288 bytes (~108 MB)<br>
+      Total download ≈ 360 MB (one-time, then cached on-device). Runs via wllama 3.8.1, CPU/WASM only — no WebGPU.<br>
+      Published score: 60.98 average across 26 multimodal benchmarks (Tether's own evaluation, not independent).
+    </p>
+    <p class="muted" style="margin:4px 0"><strong>Honest unknowns:</strong> whether wllama 3.8.1's bundled llama.cpp
+    supports this model's Qwen3.5-vision architecture is exactly what this page tests — if loading fails,
+    the error below is the answer. Phone (Safari) and Flex laptop (Chrome, CPU/WASM) are both supported paths;
+    the laptop will be slower than the phone.</p>
+    <div class="btnrow">
+      <button class="btn gold" id="loadBtn">Load VisionPsy2-490M (~360 MB)</button>
+      <button class="btn ghost" id="clearBtn">Clear model cache</button>
+    </div>
+    <div class="progress" id="progressWrap"><div id="progressBar"></div></div>
+    <div class="muted" id="progressText"></div>
+    <div class="err" id="errorBox"></div>
+    <div class="meta" id="visionCheck"></div>
+  </div>
+
+  <h2>1 · Pick a photo</h2>
+  <div class="thumbs" id="thumbs"></div>
+  <img class="preview" id="preview" alt="Selected test photo">
+  <label class="filelabel" for="ownPhoto">📷 Or pick your own photo</label>
+  <input type="file" id="ownPhoto" accept="image/*">
+  <p class="muted" id="photoNote">Built-in photos have known answers, so grading is fair. Your own photos work too —
+  the expected answer is whatever you know is in the picture.</p>
+
+  <h2>2 · Ask about it</h2>
+  <textarea id="question" rows="2">Describe this photo in 2–3 sentences.</textarea>
+  <div class="btnrow">
+    <button class="btn" id="askBtn" disabled>Ask VisionPsy2-490M</button>
+    <button class="btn ghost" id="revealBtn" type="button">Show expected answer</button>
+  </div>
+  <div class="card">
+    <div class="answer" id="answer"></div>
+    <div class="meta" id="timing"></div>
+    <div class="expected" id="expected"></div>
+    <div class="grade" id="gradeRow" style="display:none">
+      <button data-grade="correct">✓ Correct</button>
+      <button data-grade="partial">~ Partial</button>
+      <button data-grade="wrong">✗ Wrong</button>
+    </div>
+  </div>
+
+  <h2>3 · Scorecard</h2>
+  <div class="card">
+    <div class="tally" id="tally">No runs yet.</div>
+    <div style="overflow-x:auto; margin-top:8px">
+      <table>
+        <thead><tr><th>Photo</th><th>Seconds</th><th>Grade</th><th>Answer (first 140 chars)</th></tr></thead>
+        <tbody id="runsBody"><tr><td colspan="4" class="muted">Runs appear here. Grades are saved on this device only.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="btnrow">
+      <button class="btn ghost" id="clearRunsBtn">Clear scorecard</button>
+    </div>
+    <p class="muted">To compare: open the <a href="https://arshcheema4570.github.io/offline-llm-chat/">live app</a>,
+    attach the same photo, ask the same question, and grade it the same way. Keep the setup with more ✓ marks.</p>
+  </div>
+
+  <h2>How to run the test</h2>
+  <ol class="steps">
+    <li>Tap <strong>Load VisionPsy2-490M</strong> — one-time ~360 MB download on Wi-Fi/data, then it is cached and works offline.</li>
+    <li>Pick a built-in photo, tap <strong>Ask</strong>, wait for the answer. Note the seconds.</li>
+    <li>Tap <strong>Show expected answer</strong> and grade: ✓ correct, ~ partial, ✗ wrong.</li>
+    <li>Repeat for all 4 photos, then do the same 4 in the live app. The winner is the one with more ✓ marks.</li>
+  </ol>
+</main>
+
+<script type="module">
+import { Wllama } from 'https://cdn.jsdelivr.net/npm/@wllama/wllama@3.8.1/esm/index.js';
+
+const CONFIG_PATHS = {
+  default: 'https://cdn.jsdelivr.net/npm/@wllama/wllama@3.8.1/src/wasm/wllama.wasm',
+};
+const MODEL_URL = 'https://huggingface.co/qvac/VisionPsy2-490M-GGUF/resolve/main/VisionPsy2-490M-q4_k_m-imat.gguf';
+const MMPROJ_URL = 'https://huggingface.co/qvac/VisionPsy2-490M-GGUF/resolve/main/mmproj-VisionPsy2-490M-q8.gguf';
+const MODEL_FILE = 'VisionPsy2-490M-q4_k_m-imat.gguf';
+const MMPROJ_FILE = 'mmproj-VisionPsy2-490M-q8.gguf';
+const LIVE_APP_URL = 'https://arshcheema4570.github.io/offline-llm-chat/';
+
+const PHOTOS = [
+  { id: 'receipt', file: 'photos/receipt.jpg', label: 'Receipt',
+    question: 'Read this receipt. What is the total, and what is the most expensive item?',
+    expected: 'Total $61.90. Most expensive: Basmati Rice 5kg at $18.99.\nAlso true: 5 items, subtotal $58.95, GST (5%) $2.95.' },
+  { id: 'hindi-sign', file: 'photos/hindi-sign.jpg', label: 'Hindi sign',
+    question: 'Read this shop sign. What is the shop called, what does it sell, and what is the price of potatoes?',
+    expected: 'Shop: सब्ज़ी बाज़ार (Sabzi Bazaar). Sells fresh vegetables (ताज़ी सब्ज़ियाँ).\nPotatoes (आलू): ₹20 per kilo. Also on the sign: tomatoes ₹30/kilo, onions ₹25/kilo, open 8am–9pm.' },
+  { id: 'chart', file: 'photos/chart.jpg', label: 'Bar chart',
+    question: 'Read this bar chart. Which month had the highest grocery spending and how much? Which month was lowest?',
+    expected: 'Highest: May, $620. Lowest: February, $380.\nAll values: Jan 420, Feb 380, Mar 510, Apr 460, May 620, Jun 540.' },
+  { id: 'street', file: 'photos/street.jpg', label: 'Market street',
+    question: 'Describe this photo in 2–3 sentences. What is the main vehicle, and what is sold in the shop on the right?',
+    expected: 'A narrow market lane with a white pickup truck in the middle. The shop on the right sells colourful fabrics/cloth (folded bolts and rolls).\nAlso true: a man sits in front of the fabric shop; a man stands on the truck bed; overhead wires and a red canopy.' },
+];
+
+const $ = (id) => document.getElementById(id);
+const statusPill = $('statusPill'), statusText = $('statusText');
+const loadBtn = $('loadBtn'), clearBtn = $('clearBtn'), askBtn = $('askBtn');
+const progressWrap = $('progressWrap'), progressBar = $('progressBar'), progressText = $('progressText');
+const errorBox = $('errorBox'), visionCheck = $('visionCheck');
+const preview = $('preview'), thumbsEl = $('thumbs'), questionEl = $('question');
+const answerEl = $('answer'), timingEl = $('timing'), expectedEl = $('expected');
+const revealBtn = $('revealBtn'), gradeRow = $('gradeRow');
+const runsBody = $('runsBody'), tallyEl = $('tally');
+
+let wllama = null, loading = false, loaded = false;
+let currentPhoto = null;           // {id, label, file?, blob?, dataUrl?}
+let currentImageData = null;       // ArrayBuffer of the selected image
+let currentRun = null;             // run record being graded
+let lastLoaded = 0, lastTotal = 0;
+
+function setStatus(text, cls) {
+  statusText.textContent = text;
+  statusPill.className = 'pill' + (cls ? ' ' + cls : '');
+}
+function showError(msg) {
+  errorBox.style.display = 'block';
+  errorBox.textContent = msg;
+  setStatus('Error — see below', 'error');
+}
+function fmtMB(n) { return (n / 1048576).toFixed(0) + ' MB'; }
+function fmtSec(ms) { return (ms / 1000).toFixed(1) + ' s'; }
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// ---------- photo picker ----------
+PHOTOS.forEach((p) => {
+  const b = document.createElement('button');
+  b.className = 'thumb'; b.type = 'button';
+  b.innerHTML = `<img src="${p.file}" alt="${p.label}"><span>${p.label}</span>`;
+  b.onclick = () => selectBuiltIn(p, b);
+  thumbsEl.appendChild(b);
+});
+
+async function selectBuiltIn(p, btn) {
+  document.querySelectorAll('.thumb').forEach((t) => t.classList.remove('sel'));
+  btn.classList.add('sel');
+  preview.src = p.file; preview.style.display = 'block';
+  questionEl.value = p.question;
+  expectedEl.textContent = 'Expected answer:\n' + p.expected;
+  expectedEl.style.display = 'none';
+  gradeRow.style.display = 'none';
+  answerEl.textContent = ''; timingEl.textContent = '';
+  currentPhoto = { id: p.id, label: p.label, file: p.file };
+  try {
+    const res = await fetch(p.file);
+    if (!res.ok) throw new Error('Could not fetch ' + p.file + ' (' + res.status + ')');
+    currentImageData = await res.arrayBuffer();
+  } catch (e) {
+    currentImageData = null;
+    showError('Could not load the test photo: ' + (e && e.message ? e.message : e));
+  }
+}
+
+$('ownPhoto').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  document.querySelectorAll('.thumb').forEach((t) => t.classList.remove('sel'));
+  expectedEl.style.display = 'none';
+  gradeRow.style.display = 'none';
+  answerEl.textContent = ''; timingEl.textContent = '';
+  try {
+    const blob = await downscaleToJpeg(file);
+    currentImageData = await blob.arrayBuffer();
+    preview.src = URL.createObjectURL(blob); preview.style.display = 'block';
+    currentPhoto = { id: 'own', label: 'Your photo (' + file.name + ')' };
+    questionEl.value = 'Describe this photo in 2–3 sentences.';
+    expectedEl.textContent = 'Expected answer: whatever you know is in the picture — no built-in answer for your own photo.';
+  } catch (err) {
+    currentImageData = null;
+    showError('Could not read that photo: ' + (err && err.message ? err.message : err) +
+      ' — try a JPG or PNG.');
+  }
+});
+
+// Downscale to max 1024 px (same cap the live app uses) and re-encode as JPEG.
+// Handles iPhone HEIC via the <img> fallback, like the live app.
+async function downscaleToJpeg(file) {
+  let bitmap = null;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch (e) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const im = new Image();
+        im.onload = () => resolve(im);
+        im.onerror = () => reject(new Error('could not decode this image'));
+        im.src = url;
+      });
+      const scale = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      return await new Promise((resolve, reject) =>
+        canvas.toBlob((b) => b ? resolve(b) : reject(new Error('encode failed')), 'image/jpeg', 0.85));
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return await new Promise((resolve, reject) =>
+    canvas.toBlob((b) => b ? resolve(b) : reject(new Error('encode failed')), 'image/jpeg', 0.85));
+}
+
+// ---------- model load ----------
+loadBtn.onclick = async () => {
+  if (wllama || loading) return;
+  loading = true;
+  loadBtn.disabled = true;
+  errorBox.style.display = 'none';
+  visionCheck.textContent = '';
+  progressWrap.style.display = 'block';
+  progressBar.style.width = '0%';
+  setStatus('Downloading model…', '');
+  lastLoaded = 0; lastTotal = 0;
+  try {
+    wllama = new Wllama(CONFIG_PATHS);
+    await wllama.loadModelFromUrl(
+      { url: MODEL_URL, mmprojUrl: MMPROJ_URL },
+      {
+        n_ctx: 8192,
+        n_threads: Math.max(1, navigator.hardwareConcurrency || 4),
+        n_gpu_layers: 0, // WebGPU explicitly off — CPU/WASM only
+        useCache: true,
+        progressCallback: ({ loaded, total }) => {
+          lastLoaded = loaded || 0; lastTotal = total || 0;
+          if (total) {
+            const pct = Math.round((loaded / total) * 100);
+            progressBar.style.width = pct + '%';
+            setStatus(`Downloading ${pct}% · ${fmtMB(loaded)} / ${fmtMB(total)}`, '');
+            progressText.textContent = pct >= 100
+              ? 'Download done — loading into memory…'
+              : 'First download is ~360 MB; after that it is cached on-device and works offline.';
+          }
+        },
+      }
+    );
+    progressWrap.style.display = 'none';
+    progressText.textContent = '';
+    loaded = true;
+    let vision = 'unknown';
+    try { vision = wllama.supportInputModality('image') ? 'YES' : 'NO'; } catch (e) { vision = 'check failed: ' + e.message; }
+    visionCheck.textContent = 'Vision input supported by loaded model: ' + vision +
+      ' · Context: ' + (wllama.getLoadedContextInfo ? JSON.stringify(wllama.getLoadedContextInfo().n_ctx || '') : '');
+    setStatus('Ready · VisionPsy2-490M · CPU/WASM', 'ready');
+    askBtn.disabled = false;
+    if (vision !== 'YES') {
+      showError('Model loaded, but it does NOT report image input support. ' +
+        'The vision test cannot run — this build of wllama may not support this model. ' +
+        'Try the same files in PocketPal (llama.cpp) instead.');
+    }
+  } catch (err) {
+    wllama = null; loaded = false;
+    progressWrap.style.display = 'none';
+    const errMsg = (err && err.message) || String(err);
+    const pct = lastTotal ? Math.round((lastLoaded / lastTotal) * 100) : 0;
+    const bytesLine = lastTotal
+      ? `Downloaded: ${fmtMB(lastLoaded)} of ${fmtMB(lastTotal)} (${pct}%)`
+      : (lastLoaded ? `Downloaded: ${fmtMB(lastLoaded)} (total size unknown)` : 'Downloaded: nothing arrived');
+    showError('Model failed to load.\n' + bytesLine + '\nError: ' + errMsg +
+      '\n\nIf the download finished but loading failed, wllama 3.8.1 may not support this ' +
+      'model’s Qwen3.5-vision architecture yet — that itself is the test result. ' +
+      'The same files run in PocketPal (llama.cpp) on iPhone.');
+    loadBtn.disabled = false;
+  } finally {
+    loading = false;
+  }
+};
+
+// ---------- clear cache (same OPFS layout as the live app) ----------
+async function sha1Hex(str) {
+  const buf = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(str));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+clearBtn.onclick = async () => {
+  if (!navigator.storage || !navigator.storage.getDirectory) {
+    alert('This browser has no OPFS model cache to clear.');
+    return;
+  }
+  const root = await navigator.storage.getDirectory();
+  try {
+    await root.removeEntry('cache', { recursive: true });
+    alert('Model cache cleared. Tap “Load” to download again.');
+  } catch (e) {
+    try {
+      const dir = await root.getDirectoryHandle('cache');
+      const removed = [];
+      for (const url of [MODEL_URL, MMPROJ_URL]) {
+        const file = url.split('/').pop();
+        const key = (await sha1Hex(url)) + '_' + file;
+        for (const k of [key, '__metadata__' + key]) {
+          try { await dir.removeEntry(k); removed.push(k); } catch (_) {}
+        }
+      }
+      alert(removed.length ? 'Cleared cached model file(s).' : 'Nothing cached to clear.');
+    } catch (e2) {
+      alert('Could not clear the cache: ' + (e2 && e2.message ? e2.message : e2));
+    }
+  }
+};
+
+// ---------- ask ----------
+askBtn.onclick = async () => {
+  if (!wllama || !loaded) { showError('Load the model first.'); return; }
+  if (!currentImageData) { showError('Pick a photo first.'); return; }
+  const q = questionEl.value.trim();
+  if (!q) { showError('Type a question first.'); return; }
+  askBtn.disabled = true;
+  errorBox.style.display = 'none';
+  expectedEl.style.display = 'none';
+  gradeRow.style.display = 'none';
+  answerEl.textContent = '';
+  timingEl.textContent = 'Thinking…';
+  const t0 = performance.now();
+  let firstTokenAt = null, tokPerSec = null, full = '';
+  try {
+    const stream = await wllama.createChatCompletion({
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'image', data: currentImageData },
+          { type: 'text', text: q },
+        ],
+      }],
+      max_tokens: 512,
+      temperature: 0.2,
+      stream: true,
+    });
+    for await (const chunk of stream) {
+      const delta = chunk.choices && chunk.choices[0] && chunk.choices[0].delta
+        ? chunk.choices[0].delta.content : '';
+      if (delta) {
+        if (firstTokenAt === null) firstTokenAt = performance.now();
+        full += delta;
+        answerEl.textContent = full;
+      }
+      if (chunk.timings && chunk.timings.predicted_per_second) {
+        tokPerSec = chunk.timings.predicted_per_second;
+      }
+    }
+    const totalSec = (performance.now() - t0) / 1000;
+    const firstSec = firstTokenAt ? (firstTokenAt - t0) / 1000 : null;
+    timingEl.textContent = `Answer in ${totalSec.toFixed(1)} s` +
+      (firstSec !== null ? ` · first token ${firstSec.toFixed(1)} s` : '') +
+      (tokPerSec ? ` · ${tokPerSec.toFixed(1)} tok/s` : '');
+    currentRun = {
+      id: Date.now(),
+      photo: currentPhoto ? currentPhoto.label : '?',
+      question: q, answer: full,
+      seconds: +totalSec.toFixed(1),
+      tokPerSec: tokPerSec ? +tokPerSec.toFixed(1) : null,
+      grade: null,
+    };
+    saveRun(currentRun);
+    gradeRow.style.display = 'flex';
+    renderRuns();
+  } catch (err) {
+    showError('Ask failed: ' + ((err && err.message) || String(err)));
+  } finally {
+    askBtn.disabled = false;
+  }
+};
+
+revealBtn.onclick = () => {
+  expectedEl.style.display = expectedEl.style.display === 'block' ? 'none' : 'block';
+  revealBtn.textContent = expectedEl.style.display === 'block' ? 'Hide expected answer' : 'Show expected answer';
+};
+
+// ---------- scorecard (localStorage, this device only) ----------
+const RUNS_KEY = 'visionpsy-test-runs-v1';
+function loadRuns() {
+  try { return JSON.parse(localStorage.getItem(RUNS_KEY) || '[]'); } catch (_) { return []; }
+}
+function saveRun(run) {
+  const runs = loadRuns();
+  runs.unshift(run);
+  localStorage.setItem(RUNS_KEY, JSON.stringify(runs.slice(0, 50)));
+}
+function renderRuns() {
+  const runs = loadRuns();
+  const counts = { correct: 0, partial: 0, wrong: 0, ungraded: 0 };
+  runs.forEach((r) => counts[r.grade || 'ungraded']++);
+  tallyEl.textContent = runs.length
+    ? `Runs: ${runs.length} · ✓ ${counts.correct} correct · ~ ${counts.partial} partial · ✗ ${counts.wrong} wrong · ${counts.ungraded} ungraded`
+    : 'No runs yet.';
+  if (!runs.length) {
+    runsBody.innerHTML = '<tr><td colspan="4" class="muted">Runs appear here. Grades are saved on this device only.</td></tr>';
+    return;
+  }
+  runsBody.innerHTML = '';
+  runs.forEach((r) => {
+    const tr = document.createElement('tr');
+    const gradeTxt = r.grade === 'correct' ? '✓' : r.grade === 'partial' ? '~' : r.grade === 'wrong' ? '✗' : '—';
+    tr.innerHTML = `<td>${escapeHtml(r.photo)}</td><td>${r.seconds} s</td><td>${gradeTxt}</td>` +
+      `<td>${escapeHtml((r.answer || '').slice(0, 140))}</td>`;
+    runsBody.appendChild(tr);
+  });
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+gradeRow.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-grade]');
+  if (!btn || !currentRun) return;
+  const runs = loadRuns();
+  const rec = runs.find((r) => r.id === currentRun.id);
+  if (rec) {
+    rec.grade = btn.dataset.grade;
+    localStorage.setItem(RUNS_KEY, JSON.stringify(runs));
+  }
+  currentRun.grade = btn.dataset.grade;
+  gradeRow.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
+  renderRuns();
+});
+$('clearRunsBtn').onclick = () => {
+  localStorage.removeItem(RUNS_KEY);
+  currentRun = null;
+  gradeRow.style.display = 'none';
+  renderRuns();
+};
+
+renderRuns();
+// Pre-select the first photo so the page is one tap from asking.
+document.querySelector('.thumb').click();
+</script>
+</body>
+</html>
