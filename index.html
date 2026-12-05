@@ -134,14 +134,15 @@
   the expected answer is whatever you know is in the picture.</p>
 
   <h2>2 · Ask about it</h2>
-  <textarea id="question" rows="2">Describe this photo in 2–3 sentences.</textarea>
+  <textarea id="question" rows="2" placeholder="Type a question, or pick a photo first."></textarea>
   <div class="btnrow">
     <button class="btn" id="askBtn" disabled>Ask VisionPsy2-490M</button>
     <button class="btn ghost" id="newTextBtn" type="button">New text chat</button>
     <button class="btn ghost" id="revealBtn" type="button">Show expected answer</button>
   </div>
   <p class="muted">No photo selected? The question is sent as text-only, and follow-ups keep the chat history —
-  use <strong>New text chat</strong> to start fresh. Picking a photo switches back to photo questions.</p>
+  use <strong>New text chat</strong> to start fresh. Picking a photo switches back to photo questions.
+  Clicking a selected photo again removes it.</p>
   <div class="card">
     <div class="answer" id="answer"></div>
     <div class="meta" id="timing"></div>
@@ -247,7 +248,25 @@ PHOTOS.forEach((p) => {
   thumbsEl.appendChild(b);
 });
 
+function deselectPhoto() {
+  document.querySelectorAll('.thumb').forEach((t) => t.classList.remove('sel'));
+  preview.style.display = 'none';
+  preview.removeAttribute('src');
+  questionEl.value = '';
+  expectedEl.style.display = 'none';
+  gradeRow.style.display = 'none';
+  answerEl.textContent = ''; timingEl.textContent = '';
+  currentPhoto = null;
+  currentImageData = null;
+}
+
 async function selectBuiltIn(p, btn) {
+  // Clicking the already-selected thumbnail toggles it off, so a
+  // text-only question is possible without reloading the page.
+  if (currentPhoto && currentPhoto.id === p.id) {
+    deselectPhoto();
+    return;
+  }
   document.querySelectorAll('.thumb').forEach((t) => t.classList.remove('sel'));
   btn.classList.add('sel');
   preview.src = p.file; preview.style.display = 'block';
@@ -424,8 +443,7 @@ clearBtn.onclick = async () => {
 // ---------- new text chat ----------
 $('newTextBtn').onclick = () => {
   textHistory = [];
-  answerEl.textContent = ''; timingEl.textContent = '';
-  expectedEl.style.display = 'none'; gradeRow.style.display = 'none';
+  deselectPhoto();
   questionEl.value = '';
   questionEl.focus();
 };
@@ -574,8 +592,8 @@ $('clearRunsBtn').onclick = () => {
 };
 
 renderRuns();
-// Pre-select the first photo so the page is one tap from asking.
-document.querySelector('.thumb').click();
+// No photo is pre-selected on load: a text-only question must be
+// possible without a photo attached.
 </script>
 </body>
 </html>
